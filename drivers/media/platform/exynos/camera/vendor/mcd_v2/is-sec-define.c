@@ -2632,7 +2632,7 @@ int is_sec_fw_find_front(struct is_core *core, int position)
 {
 	struct is_vender_specific *specific = core->vender.private_data;
 	struct is_rom_info *finfo = NULL;
-	u32 sensor_id = specific->sensor_id[SENSOR_POSITION_FRONT];
+	u32 sensor_id = specific->sensor_id[position];
 
 	is_sec_get_sysfs_finfo_by_position(position, &finfo);
 
@@ -2645,6 +2645,10 @@ int is_sec_fw_find_front(struct is_core *core, int position)
 		snprintf(finfo->load_setfile_name, sizeof(IS_HI1336_SETF), "%s", IS_HI1336_SETF);
 	} else if (sensor_id == SENSOR_NAME_S5K3P8SP) {
 		snprintf(finfo->load_setfile_name, sizeof(IS_3P8SP_SETF), "%s", IS_3P8SP_SETF);
+	} else if (sensor_id == SENSOR_NAME_SR846) {
+		snprintf(finfo->load_setfile_name, sizeof(IS_SR846_SETF), "%s", IS_SR846_SETF);
+	} else if (sensor_id == SENSOR_NAME_S5K4HA) {
+		snprintf(finfo->load_setfile_name, sizeof(IS_4HA_SETF), "%s", IS_4HA_SETF);
 	} else {
 		snprintf(finfo->load_setfile_name, sizeof(IS_2X5_SETF), "%s", IS_2X5_SETF);
 	}

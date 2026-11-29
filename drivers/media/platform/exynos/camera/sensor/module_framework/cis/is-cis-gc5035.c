@@ -2062,6 +2062,9 @@ static const struct of_device_id exynos_is_cis_gc5035_match[] = {
 	{
 		.compatible = "samsung,exynos5-fimc-is-cis-gc5035",
 	},
+	{
+		.compatible = "samsung,exynos-is-cis-gc5035",
+	},
 	{},
 };
 MODULE_DEVICE_TABLE(of, exynos_is_cis_gc5035_match);

@@ -2334,6 +2334,7 @@ static const struct of_device_id sensor_cis_gc02m1_match[] = {
 	{
 		.compatible = "samsung,exynos-is-cis-gc02m1-macro",
 	},
+	{},
 };
 MODULE_DEVICE_TABLE(of, sensor_cis_gc02m1_match);
 
