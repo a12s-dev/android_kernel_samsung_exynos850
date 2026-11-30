@@ -372,8 +372,10 @@ int get_subdev_actual_brightness(struct panel_bl_device *panel_bl, int id, int b
 		return -EINVAL;
 	}
 
-	if (panel_bl->subdev[id].brt_tbl.lum == NULL)
-		return brightness;
+	if (panel_bl->subdev[id].brt_tbl.lum == NULL) {
+		panel_err("%s bl-%d has no brt_tbl.lum", __func__, id);
+		return -EINVAL;
+	}
 
 	index = get_subdev_actual_brightness_index(panel_bl, id, brightness);
 	if (index < 0) {
@@ -761,10 +763,7 @@ int panel_bl_set_brightness(struct panel_bl_device *panel_bl, int id, int force)
 			panel_bl->props.acl_pwrsave ? "on" : "off",
 			panel_bl->props.acl_opr);
 
-	if (unlikely(!force || (brightness > 0 && !luminance)))
-		goto set_br_exit;
-
-	if (!IS_PANEL_ACTIVE(panel))
+	if (unlikely(!force || !luminance))
 		goto set_br_exit;
 
 	//g_tracing_mark_write('C', "lcd_br", luminance);
