@@ -1668,7 +1668,21 @@ void nvt_ts_proximity_report(uint8_t *data)
 
 	input_info(true, &ts->client->dev,"proximity->status = %d\n", status);
 
-	input_info(true, &ts->client->dev,"%s hover : %d\n", __func__, status);
+	/* Debounce/hysteresis: NEAR (3) only after 3 consecutive near frames,
+	   FAR only after 3 consecutive far frames. Prevents spurious/stuck NEAR
+	   from hand/palm proximity, desk reflections or firmware noise. */
+	if (status == 3) {
+		if (++ts->prox_confirm_cnt < 3)
+			return;
+		ts->prox_release_cnt = 0;
+	} else {
+		if (++ts->prox_release_cnt < 3) {
+			if (ts->hover_event == 3)
+				return;
+		} else {
+			ts->prox_confirm_cnt = 0;
+		}
+	}
 	ts->hover_event = status;
 	input_report_abs(ts->input_dev_proximity, ABS_MT_CUSTOM, status);
 	input_sync(ts->input_dev_proximity);
