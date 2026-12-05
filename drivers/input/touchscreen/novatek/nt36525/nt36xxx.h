@@ -229,6 +229,8 @@ struct nvt_ts_data {
 	unsigned int ear_detect_enable;
 	long prox_power_off;
 	u8 hover_event;	//virtual_prox
+	u8 prox_confirm_cnt;	//debounce: consecutive near samples required
+	u8 prox_release_cnt;	//hysteresis: consecutive far samples required
 
 //	struct delayed_work work_read_info;
 	struct delayed_work work_print_info;
