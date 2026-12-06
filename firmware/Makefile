@@ -23,6 +23,12 @@ fw-external-$(CONFIG_TOUCHSCREEN_NT36xxx_HOSTDL_SPI) += tsp_novatek/nt36525_a12s
 										tsp_novatek/nt36525_a12s_dtc.bin tsp_novatek/nt36525_a12s_mp_dtc.bin \
 										tsp_novatek/nt36525_a12s_sharp.bin tsp_novatek/nt36525_a12s_mp_sharp.bin
 
+fw-external-$(CONFIG_M12_MODEL_OVERLAY) += sensorhub/shub_nacho_m12.bin \
+	tsp_ilitek/ili9881x_m12s.hex tsp_ilitek/ili7806s_m12s.hex \
+	tsp_novatek/nt36525_m12s_csot.bin tsp_novatek/nt36525_m12s_mp_csot.bin \
+	tsp_novatek/nt36525_m12s_dtc.bin tsp_novatek/nt36525_m12s_mp_dtc.bin \
+	tsp_novatek/nt36675_m12s_ltps.bin tsp_novatek/nt36675_m12s_mp_ltps.bin
+
 quiet_cmd_ihex  = IHEX    $@
       cmd_ihex  = $(OBJCOPY) -Iihex -Obinary $< $@
 
