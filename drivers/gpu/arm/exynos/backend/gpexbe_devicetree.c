@@ -148,6 +148,17 @@ static int build_clk_table(void)
 				clock_table[row].cpu_little_min_freq,
 				clock_table[row].cpu_middle_min_freq,
 				clock_table[row].cpu_big_max_freq);
+		} else if (IS_ENABLED(CONFIG_SOC_EXYNOS3830)) {
+			/* Exynos 3830 has two clusters; gpexbe_qos_v2 maps PMQOS_MIDDLE to cluster1 */
+			clock_table[row].cpu_middle_min_freq = raw_table[table_idx + 6];
+			clock_table[row].cpu_big_max_freq = CPU_MAX;
+
+			GPU_LOG(MALI_EXYNOS_INFO,
+				"up [%d] down [%d] staycnt [%d] mif [%d] lit [%d] mid [%d]\n",
+				clock_table[row].max_threshold, clock_table[row].min_threshold,
+				clock_table[row].down_staycount, clock_table[row].mem_freq,
+				clock_table[row].cpu_little_min_freq,
+				clock_table[row].cpu_middle_min_freq);
 		} else {
 			// Assuming cpu cluster number is 2
 			clock_table[row].cpu_big_max_freq =
@@ -179,10 +190,22 @@ static int build_cl_pmqos_table(void)
 	u32 *raw_table;
 	int row = 0;
 
-	if (array_size <= 0) {
+	if (array_size <= 0 || dt_info.gpu_cl_pmqos_table_size.col < 5) {
 		int num_rows = dt_info.gpu_dvfs_table_size.row;
 
+		if (num_rows <= 0 || !clock_table) {
+			clqos_table = NULL;
+			dt_info.gpu_cl_pmqos_table_size.row = 0;
+			dt_info.gpu_cl_pmqos_table_size.col = 0;
+			return -EINVAL;
+		}
+
 		clqos_table = kcalloc(num_rows, sizeof(*clqos_table), GFP_KERNEL);
+		if (!clqos_table) {
+			dt_info.gpu_cl_pmqos_table_size.row = 0;
+			dt_info.gpu_cl_pmqos_table_size.col = 0;
+			return -ENOMEM;
+		}
 
 		for (row = 0; row < num_rows; row++)
 			clqos_table[row].clock = clock_table[row].clock;
@@ -194,14 +217,27 @@ static int build_cl_pmqos_table(void)
 	}
 
 	raw_table = kcalloc(array_size, sizeof(*raw_table), GFP_KERNEL);
-
-	if (!raw_table)
+	if (!raw_table) {
+		dt_info.gpu_cl_pmqos_table_size.row = 0;
+		dt_info.gpu_cl_pmqos_table_size.col = 0;
 		return -ENOMEM;
+	}
 
-	gpexbe_devicetree_read_u32_array("gpu_cl_pmqos_table", raw_table, array_size);
+	if (gpexbe_devicetree_read_u32_array("gpu_cl_pmqos_table", raw_table, array_size)) {
+		dt_info.gpu_cl_pmqos_table_size.row = 0;
+		dt_info.gpu_cl_pmqos_table_size.col = 0;
+		kfree(raw_table);
+		return -EINVAL;
+	}
 
 	clqos_table =
 		kcalloc(dt_info.gpu_cl_pmqos_table_size.row, sizeof(*clqos_table), GFP_KERNEL);
+	if (!clqos_table) {
+		dt_info.gpu_cl_pmqos_table_size.row = 0;
+		dt_info.gpu_cl_pmqos_table_size.col = 0;
+		kfree(raw_table);
+		return -ENOMEM;
+	}
 
 	for (row = 0; row < dt_info.gpu_cl_pmqos_table_size.row; row++) {
 		int table_idx = row * dt_info.gpu_cl_pmqos_table_size.col;
@@ -233,8 +269,11 @@ static void read_from_dt(void)
 
 	gpexbe_devicetree_read_u32_array("gpu_dvfs_table_size", (int *)&dt_info.gpu_dvfs_table_size,
 					 2);
-	gpexbe_devicetree_read_u32_array("gpu_cl_pmqos_table_size",
-					 (int *)&dt_info.gpu_cl_pmqos_table_size, 2);
+	if (gpexbe_devicetree_read_u32_array("gpu_cl_pmqos_table_size",
+					     (int *)&dt_info.gpu_cl_pmqos_table_size, 2)) {
+		dt_info.gpu_cl_pmqos_table_size.row = 0;
+		dt_info.gpu_cl_pmqos_table_size.col = 0;
+	}
 
 	/* DEBUG_BACKEND */
 	gpexbe_devicetree_read_u32("gpu_ess_id_type", &dt_info.gpu_ess_id_type);

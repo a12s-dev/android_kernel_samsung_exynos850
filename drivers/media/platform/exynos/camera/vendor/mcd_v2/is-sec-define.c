@@ -11,6 +11,8 @@
  */
 
 #include <linux/i2c.h>
+#include <linux/gpio.h>
+#include <linux/of_gpio.h>
 
 #include "is-sec-define.h"
 #include "is-vender-specific.h"
@@ -2541,11 +2543,79 @@ exit:
 #endif //if 0
 #endif //!SENSOR_OTP_5E9
 
+#if defined(USE_DUALIZED_OTPROM_SENSOR) && defined(DUALIZE_SR846_S5K4HA)
+static int is_sec_detect_dualized_front(int position)
+{
+	struct is_core *core = (struct is_core *)dev_get_drvdata(is_dev);
+	struct is_vender_specific *specific;
+	struct i2c_client *primary_client;
+	struct i2c_client *dual_client;
+	u16 model_id = 0;
+	int ret;
+
+	if (!core || !core->vender.private_data)
+		return 0;
+
+	specific = core->vender.private_data;
+	primary_client = specific->rom_client[position];
+	dual_client = specific->dualized_rom_client[position];
+
+	/* Front sensor rails and MCLK are enabled by is_sec_rom_power_on(). */
+	if (primary_client) {
+		is_i2c_config(primary_client, true);
+		msleep(5);
+		ret = is_sensor_read16(primary_client, 0x0F16, &model_id);
+		if (!ret && model_id == 0x0846) {
+			specific->sensor_id[position] = SENSOR_NAME_SR846;
+			info("Camera[%d]: detected SR846 (model_id=0x%04x)\n", position, model_id);
+			return 0;
+		}
+	}
+
+	if (dual_client) {
+		int gpio_reset = of_get_named_gpio(dual_client->dev.of_node,
+						   "gpio_reset", 0);
+
+		if (gpio_is_valid(gpio_reset) &&
+		    !gpio_request_one(gpio_reset, GPIOF_OUT_INIT_LOW,
+				      "S5K4HA_XRESET_LOW")) {
+			usleep_range(1000, 1500);
+			gpio_set_value(gpio_reset, 1);
+			usleep_range(2000, 2500);
+			gpio_free(gpio_reset);
+		}
+
+		is_i2c_config(dual_client, true);
+		msleep(5);
+		model_id = 0;
+		ret = is_sensor_read16(dual_client, 0x0000, &model_id);
+		/* S5K4HA chip IDs observed across Samsung variants: 0x48AB, 0x48AC, 0x48A1 */
+		if (!ret && model_id != 0x0000 && model_id != 0xFFFF &&
+		    (model_id & 0xFFF0) == 0x48A0) {
+			specific->sensor_id[position] = specific->dualized_sensor_id[position]
+				? specific->dualized_sensor_id[position] : SENSOR_NAME_S5K4HA;
+			specific->rom_client[position] = dual_client;
+			if (specific->dualized_rom_cal_map_addr[position])
+				specific->rom_cal_map_addr[position] = specific->dualized_rom_cal_map_addr[position];
+			info("Camera[%d]: detected S5K4HA (model_id=0x%04x)\n", position, model_id);
+			return 0;
+		}
+	}
+
+	warn("Camera[%d]: dualized front probe failed, keeping sensor_id=%u\n",
+	     position, specific->sensor_id[position]);
+	return 0;
+}
+#endif
+
 int is_sec_readcal_otprom(struct device *dev, int position)
 {
 	int ret = 0;
 #if defined(SENSOR_OTP_5E9)
 	ret = is_sec_readcal_otprom_5e9(dev, position);
+#elif defined(USE_DUALIZED_OTPROM_SENSOR) && defined(DUALIZE_SR846_S5K4HA)
+	if (position == SENSOR_POSITION_FRONT)
+		ret = is_sec_detect_dualized_front(position);
 #else
 	//ret = is_sec_readcal_otprom_legacy(dev, position);
 #endif
