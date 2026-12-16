@@ -1221,6 +1221,11 @@ static int nvt_parse_dt(struct device *dev)
 		input_info(true, dev, "%s: fw name(%s)\n", __func__, platdata->firmware_name_mp);
 	}
 
+	platdata->resume_lp_delay = 0;
+	if (of_property_read_u32_index(np, "novatek,resume_lp_delay", fw_sel_idx,
+				       &platdata->resume_lp_delay))
+		platdata->resume_lp_delay = 0;
+
 #if NVT_TOUCH_SUPPORT_HW_RST
 	ts->reset_gpio = of_get_named_gpio_flags(np, "novatek,reset-gpio", 0, &ts->reset_flags);
 	input_info(true, dev, "%s: novatek,reset-gpio=%d\n", __func__, ts->reset_gpio);
@@ -2811,10 +2816,36 @@ static int32_t nvt_ts_resume(struct device *dev)
 	gpio_set_value(ts->reset_gpio, 1);
 #endif
 
-	if (nvt_update_firmware(ts->platdata->firmware_name)) {
-		input_err(true, &ts->client->dev, "download firmware failed, ignore check fw state\n");
-	} else {
-		nvt_check_fw_reset_state(RESET_STATE_REK);
+	if (ts->platdata->resume_lp_delay)
+		msleep(ts->platdata->resume_lp_delay);
+
+	{
+		int fw_retry;
+		int fw_ret = -1;
+
+		for (fw_retry = 0; fw_retry < 3; fw_retry++) {
+			if (atomic_read(&ts->fb_suspended))
+				break;
+
+			fw_ret = nvt_update_firmware(ts->platdata->firmware_name);
+			if (!fw_ret) {
+				fw_ret = nvt_check_fw_reset_state(RESET_STATE_REK);
+				if (!fw_ret)
+					break;
+			}
+
+			input_err(true, &ts->client->dev,
+				  "resume firmware download/reset failed (attempt %d/3), retrying after panel settle\n",
+				  fw_retry + 1);
+#if NVT_TOUCH_SUPPORT_HW_RST
+			gpio_set_value(ts->reset_gpio, 0);
+			msleep(10);
+			gpio_set_value(ts->reset_gpio, 1);
+#endif
+			msleep(30 * (fw_retry + 1));
+		}
+		if (fw_ret)
+			input_err(true, &ts->client->dev, "download firmware failed after retries, ignore check fw state\n");
 	}
 
 #ifdef PROXIMITY_FUNCTION

@@ -165,6 +165,7 @@ struct nvt_ts_platdata {
 	u32 short_test_spec[2];
 	int diff_test_frame;
 	int lcd_id;
+	u32 resume_lp_delay;
 	const char *regulator_lcd_vdd;
 	const char *regulator_lcd_reset;
 	const char *regulator_lcd_bl;
