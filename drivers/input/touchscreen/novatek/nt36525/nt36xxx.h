@@ -119,8 +119,7 @@ struct nvt_ts_event_proximity {
 #endif
 
 struct nvt_ts_event_coord {
-	u8 status:2;
-	u8 reserved_1:1;
+	u8 status:3;
 	u8 id:5;
 	u8 x_11_4;
 	u8 y_11_4;
