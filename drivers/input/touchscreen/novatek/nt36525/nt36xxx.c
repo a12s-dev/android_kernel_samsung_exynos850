@@ -1183,6 +1183,28 @@ static int nvt_parse_dt(struct device *dev)
 		input_info(true, dev, "%s: lcd id(%d), ap lcdtype=0x%06X & dt lcdtype=0x%06X\n",
 						__func__, fw_sel_idx, lcdtype, dt_lcdtype);
 
+		// my edits ~ vari
+		// if bootloader hands the correct lcdtype and disagrees with the gpio slot
+		if (lcdtype > 0 && lcdtype != dt_lcdtype) {
+			int i;
+			u32 candidate = 0;
+
+			// make sure no out of bounds occurs
+			for (i = 0; i < lcdtype_cnt && i < fw_name_cnt; i++) {
+				// read from dtsi
+				of_property_read_u32_index(np, "novatek,lcdtype", i, &candidate);
+				if (candidate == lcdtype) {
+					input_info(true, dev,
+						   "%s: Remapping fw_sel_idx %d -> %d by exact lcdtype 0x%06X\n",
+						   __func__, fw_sel_idx, i, lcdtype);
+					fw_sel_idx = i;
+					dt_lcdtype = candidate;
+					break;
+				}
+			}
+		}
+		// end here ~ vari
+
 		if (lcdtype > 0 && dt_lcdtype > 0 &&
 				(lcdtype & 0xF0) != (dt_lcdtype & 0xF0)) {
 			input_err(true, dev, "%s: panel IC mismatch (ap=0x%06X, dt=0x%06X), unload driver\n",

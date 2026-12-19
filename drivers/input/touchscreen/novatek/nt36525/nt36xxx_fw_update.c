@@ -1303,12 +1303,45 @@ return:
 void Boot_Update_Firmware(struct work_struct *work)
 {
 	int ret;
-	
+	int fw_retry; // setting a simple counter here
+	int fw_ret = -1;
+
 	ts->isUMS = false;
 
-	mutex_lock(&ts->lock);
-	nvt_update_firmware(ts->platdata->firmware_name);
-	mutex_unlock(&ts->lock);
+	// trying 3 times since i plan to wait for the display to warm up
+	for (fw_retry = 0; fw_retry < 3; fw_retry++) {
+		mutex_lock(&ts->lock);
+		fw_ret = nvt_update_firmware(ts->platdata->firmware_name);
+		if (!fw_ret)
+			// verify the download i aint cap
+			fw_ret = nvt_check_fw_reset_state(RESET_STATE_INIT);
+		mutex_unlock(&ts->lock);
+
+		if (!fw_ret)
+			break;
+
+		// log this shit
+		input_err(true, &ts->client->dev,
+			  "%s: boot failed tried (%d/3), retrying again maybe\n",
+			  __func__, fw_retry + 1);
+
+		// if NVT_TOUCH_SUPPORT_HW_RST == 1 in nt36xxx.h compile it
+#if NVT_TOUCH_SUPPORT_HW_RST
+		gpio_set_value(ts->reset_gpio, 0); // hard reset pull
+		msleep(10); // hold low for 10ms
+		gpio_set_value(ts->reset_gpio, 1); // release to high
+#endif
+
+		// lets wait in increments of 30ms
+		msleep(30 * (fw_retry + 1));
+	}
+
+	if (fw_ret) {
+		input_err(true, &ts->client->dev,
+			  "%s: boot fw update failed after 3 attempts\n",
+			  __func__);
+		return;
+	}
 
 	/* Parsing criteria from dts */
 	if(of_property_read_bool(ts->client->dev.of_node, "novatek,mp-support-dt")) {
