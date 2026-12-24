@@ -254,7 +254,7 @@ struct mmc_part {
 };
 
 struct mmc_card_error_log {
-	char	type[5];        // sbc, cmd, data, stop, busy
+	char	type[6];        // sbc, cmd, data, stop, busy
 	int	err_type;
 	u32	status;
 	u64	first_issue_time;
